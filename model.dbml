@@ -1,0 +1,52 @@
+// EL AL ancillary sales - processed data model (output of etl.py, data/dashboard)
+// Snowflake schema: one fact table, three dimensions, dim_aircraft is a sub-dimension of dim_routes
+// Only the fields used in the dashboard analyses are included (same fields that etl.py writes)
+
+Table fact_ancillary_sales {
+  transaction_id varchar [primary key, note: 'grain: one ancillary product purchase']
+  route_id varchar [not null]
+  product_id varchar [not null]
+  customer_id varchar [not null]
+  cabin_class varchar [not null, note: 'Economy / Premium / Business / Unknown']
+  sales_channel varchar [not null, note: 'Digital / Non_Digital / Unknown']
+  revenue decimal(10,2) [not null, note: 'calculated: quantity * unit_price']
+  year integer [not null, note: 'calculated from purchase_date']
+  month integer [not null, note: 'calculated from purchase_date']
+  time_of_day varchar [not null, note: 'calculated: Night 0-5, Morning 6-11, Afternoon 12-17, Evening 18-23']
+  is_target_segment boolean [not null, note: 'calculated: Economy and route haul_type = Long_Haul']
+}
+
+Table dim_customers {
+  customer_id varchar [primary key]
+  residence varchar [not null]
+  customer_type varchar [not null]
+  email_opt_in boolean [not null, note: 'missing filled with 0']
+  age_group varchar [not null, note: 'calculated: 18-34 / 35-49 / 50+, age at 31/12/2025']
+  is_member boolean [note: 'calculated: 1 member, 0 not_member, empty for Unknown']
+  member_group varchar [not null, note: 'calculated: Not member / Regular / Silver+ / Unknown']
+  join_year integer [note: 'calculated: year of club_join_date, members only']
+}
+
+Table dim_routes {
+  route_id varchar [primary key]
+  region varchar [not null]
+  haul_type varchar [not null, note: 'Long_Haul / Short_Haul']
+  aircraft_id varchar [not null]
+}
+
+Table dim_aircraft {
+  aircraft_id varchar [primary key]
+  aircraft_model varchar [not null]
+  body_type varchar [not null]
+}
+
+Table dim_products {
+  product_id varchar [primary key]
+  product_name varchar [not null]
+  category varchar [not null]
+}
+
+Ref: fact_ancillary_sales.route_id > dim_routes.route_id // many-to-one
+Ref: fact_ancillary_sales.product_id > dim_products.product_id // many-to-one
+Ref: fact_ancillary_sales.customer_id > dim_customers.customer_id // many-to-one
+Ref: dim_routes.aircraft_id > dim_aircraft.aircraft_id // many-to-one
